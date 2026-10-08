@@ -7,6 +7,13 @@ export const getUserProfile = async (username) => {
 
 	return response.data;
 };
+export const searchUsers = async ({ query, page, limit = 10 }) => {
+	const response = await api.get("/users/search", {
+		params: { q: query, page, limit },
+	});
+
+	return response.data;
+};
 export const updateProfile = async (formData) => {
 	const response = await api.put(
 		"/users/update",

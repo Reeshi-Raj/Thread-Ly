@@ -13,6 +13,7 @@ import {
 	toggleCommentLike,
 } from "../services/comment.service";
 import { useEffect, useState } from "react";
+import { getTimeAgo } from "../utils/time";
 
 const CommentItem = ({ comment, targetCommentId }) => {
 	const queryClient = useQueryClient();
@@ -157,9 +158,18 @@ const CommentItem = ({ comment, targetCommentId }) => {
 				</div>
 
 				<div className="min-w-0 flex-1 rounded-2xl border border-white/5 bg-white/1.5 px-3 py-2.5">
-					<p className="text-sm font-semibold text-white">
-						{comment.user?.username}
-					</p>
+					<div className="flex items-center gap-2">
+						<p className="text-sm font-semibold text-white">
+							{comment.user?.username}
+						</p>
+						<time
+							dateTime={comment.createdAt}
+							title={new Date(comment.createdAt).toLocaleString()}
+							className="text-[11px] text-white/35"
+						>
+							{getTimeAgo(comment.createdAt)}
+						</time>
+					</div>
 
 					{comment.isDeleted ? (
 						<p className="mt-1 text-sm italic text-white/30">
@@ -253,9 +263,18 @@ const CommentItem = ({ comment, targetCommentId }) => {
 							className={`rounded-2xl border border-transparent px-2 py-2 transition ${targetCommentId === reply._id ? "border-white/20 bg-white/3 ring-2 ring-white/20" : ""}`}
 							data-reply-id={reply._id}
 						>
-							<p className="text-xs font-semibold text-white/90">
-								{reply.user?.username}
-							</p>
+							<div className="flex items-center gap-2">
+								<p className="text-xs font-semibold text-white/90">
+									{reply.user?.username}
+								</p>
+								<time
+									dateTime={reply.createdAt}
+									title={new Date(reply.createdAt).toLocaleString()}
+									className="text-[10px] text-white/30"
+								>
+									{getTimeAgo(reply.createdAt)}
+								</time>
+							</div>
 
 							{reply.isDeleted ? (
 								<p className="mt-1 text-sm italic text-white/30">

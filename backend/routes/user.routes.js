@@ -1,5 +1,5 @@
 import express from "express";
-import { signupUser, loginUser ,logoutUser,getMe,getUserProfile,updateProfile,updatePassword,followUser,unfollowUser} from "../controllers/user.controller.js";
+import { signupUser, loginUser ,logoutUser,getMe,getUserProfile,searchUsers,updateProfile,updatePassword,followUser,unfollowUser} from "../controllers/user.controller.js";
 import protectRoute from "../middlewares/protectRoute.js";
 import upload from "../config/multer.js";
 
@@ -10,6 +10,7 @@ router.post("/signup", signupUser);
 router.post("/login", loginUser);
 router.post("/logout", logoutUser);
 router.get("/me", protectRoute, getMe);
+router.get("/search", protectRoute, searchUsers);
 router.get("/profile/:username", protectRoute, getUserProfile);
 router.put("/update",protectRoute,upload.single("profilePic"),updateProfile);
 router.put("/update-password",protectRoute,updatePassword);

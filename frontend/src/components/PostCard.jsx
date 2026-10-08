@@ -17,6 +17,7 @@ import { getMe } from "../services/auth.service";
 import { getPostComments, createComment } from "../services/comment.service";
 import { useEffect, useRef, useState } from "react";
 import CommentItem from "./CommentItem";
+import { getTimeAgo } from "../utils/time";
 
 const PostCard = ({ post, targetPostId, targetCommentId }) => {
   const queryClient = useQueryClient();
@@ -149,7 +150,13 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-white/50">{post.user?.username}</span>
-              <span className="text-sm text-white/30">· {post.createdAt}</span>
+              <time
+                dateTime={post.createdAt}
+                title={new Date(post.createdAt).toLocaleString()}
+                className="text-xs text-white/30"
+              >
+                · {getTimeAgo(post.createdAt)}
+              </time>
             </div>
 
             <div className="mt-3 rounded-xl border border-white/10 bg-white/3 px-4 py-4">
@@ -179,7 +186,13 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
               >
                 {post.user?.username}
               </Link>
-              <span className="text-sm text-white/40">· {post.createdAt}</span>
+              <time
+                dateTime={post.createdAt}
+                title={new Date(post.createdAt).toLocaleString()}
+                className="text-xs text-white/40"
+              >
+                · {getTimeAgo(post.createdAt)}
+              </time>
             </div>
 
             <p className="mt-2 whitespace-pre-wrap text-[15px] leading-7 text-white/90">

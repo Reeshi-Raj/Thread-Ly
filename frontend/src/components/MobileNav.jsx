@@ -74,7 +74,7 @@ const MobileNav = () => {
 						to={`/profile/${user.username}`}
 						className={itemClass(isActive(`/profile/${user.username}`))}
 					>
-						<div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-white to-white/80 text-[11px] font-bold text-black">
+						<div className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-white to-white/80 text-[11px] font-bold text-black">
 							{user.name?.charAt(0).toUpperCase()}
 						</div>
 					</Link>

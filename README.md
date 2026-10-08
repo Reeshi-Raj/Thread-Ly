@@ -165,123 +165,130 @@ Thread-Ly/
 │
 ├── screenshots/             # Application screenshots
 └── README.md
+```
 
-Getting Started
-Prerequisites
+## Getting Started
 
-Make sure you have the following installed:
+### Prerequisites
 
-Node.js 18 or newer
-npm
-MongoDB (local or hosted)
-A Cloudinary account for image uploads
+- Node.js 18 or newer
+- npm
+- MongoDB, local or hosted
+- A Cloudinary account for image uploads
 
-1. Clone the Repository
+### 1. Clone the Repository
+
+```bash
 git clone https://github.com/Reeshi-Raj/Thread-Ly.git
-
 cd Thread-Ly
+```
 
-2. Install Backend Dependencies
+### 2. Install Backend Dependencies
+
+```bash
 cd backend
-
 npm install
+```
 
-3. Install Frontend Dependencies
+### 3. Install Frontend Dependencies
+
+```bash
 cd ../frontend
-
 npm install
-Environment Variables
-Backend
+```
 
-Create:
+### 4. Configure Environment Variables
 
-backend/.env
+#### Backend
 
-Add:
+Create a file at `backend/.env`:
 
+```env
 PORT=5000
-
 MONGO_URI=your_mongodb_uri
-
 JWT_SECRET=replace-with-a-long-random-secret
-
 NODE_ENV=development
 
 CLOUDINARY_CLOUD_NAME=your-cloudinary-cloud-name
 CLOUDINARY_API_KEY=your-cloudinary-api-key
 CLOUDINARY_API_SECRET=your-cloudinary-api-secret
-Frontend
+```
 
-Create:
+#### Frontend
 
-frontend/.env
+Create a file at `frontend/.env`:
 
-Add:
-
+```env
 VITE_API_URL=http://localhost:5000/api
+```
 
 The frontend uses credentialed requests for cookie-based authentication.
 
-During local development, the frontend runs on Vite's default:
+During local development, the frontend runs on Vite's default URL:
 
-http://localhost:5173
+`http://localhost:5173`
 
 The backend CORS configuration should allow this origin.
 
-Running the Application
+### 5. Run the Application
 
 Open two terminals from the repository root.
 
-Terminal 1 — Backend
+#### Terminal 1: Backend
+
+```bash
 cd backend
-
 npm run dev
+```
 
-The backend will run on:
+The backend will run at `http://localhost:5000`.
 
-http://localhost:5000
-Terminal 2 — Frontend
+#### Terminal 2: Frontend
+
+```bash
 cd frontend
-
 npm run dev
+```
 
-The frontend will run on:
+The frontend will run at `http://localhost:5173`.
 
-http://localhost:5173
+Open `http://localhost:5173` in your browser.
 
-Open the frontend URL in your browser.
+## Available Scripts
 
-Available Scripts
+### Backend Scripts
 
-Backend
-Command	Description
-npm run dev	Start the API with Nodemon
-npm start	Start the API with Node.js
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the API with Nodemon |
+| `npm start` | Start the API with Node.js |
 
-Frontend
-Command	Description
-npm run dev	Start the Vite development server
-npm run build	Create a production build
-npm run preview	Preview the production build locally
-npm run lint	Run ESLint
+### Frontend Scripts
 
-Production Notes
-Never commit .env files or real credentials to version control.
-Use a strong, unique JWT_SECRET in production.
-Set NODE_ENV=production so authentication cookies can use the secure flag.
-Update the backend CORS origin when deploying the frontend.
-Point VITE_API_URL to the deployed API URL, including the /api prefix.
-Configure valid Cloudinary credentials before enabling image uploads in production.
-Use HTTPS in production so secure authentication cookies can be transmitted safely.
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Vite development server |
+| `npm run build` | Create a production build |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint` | Run ESLint |
 
+## Production Notes
 
-# Future Improvements
+- Never commit `.env` files or real credentials to version control.
+- Use a strong, unique `JWT_SECRET` in production.
+- Set `NODE_ENV=production` so authentication cookies can use the secure flag.
+- Update the backend CORS origin when deploying the frontend.
+- Point `VITE_API_URL` to the deployed API URL, including the `/api` prefix.
+- Configure valid Cloudinary credentials before enabling image uploads in production.
+- Use HTTPS in production so secure authentication cookies can be transmitted safely.
 
-Some possible future improvements include:
+## Future Improvements
 
-Real-time notifications using Socket.io
-Notification pagination
-Improved image optimization and previews
-More advanced feed controls
-Production deployment and monitoring
-Additional moderation and privacy controls
+Planned improvements for Thread-Ly include:
+
+- Real-time notifications using Socket.IO
+- Notification pagination
+- Improved image optimization and previews
+- More advanced feed controls
+- Production deployment and monitoring
+- Additional moderation and privacy controls

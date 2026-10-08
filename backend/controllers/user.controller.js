@@ -123,6 +123,70 @@ export const getMe = async (req, res) => {
 		user: req.user,
 	});
 };
+export const searchUsers = async (req, res) => {
+	try {
+		const query = req.query.q?.trim();
+		const page = Number.parseInt(req.query.page, 10) || 1;
+		const requestedLimit = Number.parseInt(req.query.limit, 10) || 10;
+
+		if (!query) {
+			return res.status(400).json({
+				success: false,
+				message: "Please provide a username to search",
+			});
+		}
+
+		if (query.length > 50 || page < 1) {
+			return res.status(400).json({
+				success: false,
+				message: "Invalid search parameters",
+			});
+		}
+
+		const limit = Math.min(Math.max(requestedLimit, 1), 25);
+		const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const filter = {
+			username: { $regex: escapedQuery, $options: "i" },
+			_id: { $ne: req.user._id },
+		};
+		const [totalUsers, users] = await Promise.all([
+			User.countDocuments(filter),
+			User.find(filter)
+				.select("name username profilePic followers")
+				.sort({ username: 1 })
+				.skip((page - 1) * limit)
+				.limit(limit),
+		]);
+
+		return res.status(200).json({
+			success: true,
+			users: users.map((user) => ({
+				_id: user._id,
+				name: user.name,
+				username: user.username,
+				profilePic: {
+					url: user.profilePic?.url || "",
+				},
+				isFollowing: user.followers.some((followerId) =>
+					followerId.equals(req.user._id)
+				),
+			})),
+			pagination: {
+				page,
+				limit,
+				totalUsers,
+				totalPages: Math.ceil(totalUsers / limit),
+			},
+		});
+	} catch (error) {
+		console.error("Search Users Error:", error.message);
+
+		return res.status(500).json({
+			success: false,
+			message: "Internal Server Error",
+		});
+	}
+};
 export const getUserProfile = async (req, res) => {
 	try {
 		const { username } = req.params;

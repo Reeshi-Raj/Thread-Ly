@@ -11,6 +11,7 @@ import {
 	FiCornerDownRight,
 } from "react-icons/fi";
 import { markNotificationAsRead } from "../services/notification.service";
+import { getTimeAgo } from "../utils/time";
 
 const NotificationCard = ({ notification }) => {
 	const sender = notification.sender;
@@ -118,8 +119,8 @@ const NotificationCard = ({ notification }) => {
 
 	return (
 		<div
-			className={`flex gap-3 border-b border-white/10 px-4 py-4 transition duration-200 hover:bg-white/[0.03] ${
-				!notification.isRead ? "bg-white/[0.03]" : ""
+			className={`flex gap-3 border-b border-white/10 px-4 py-4 transition duration-200 hover:bg-white/3 ${
+				!notification.isRead ? "bg-white/3" : ""
 			}`}
 		>
 			<Link
@@ -162,9 +163,13 @@ const NotificationCard = ({ notification }) => {
 							</span>
 						</p>
 
-						<p className="mt-1 text-[11px] uppercase tracking-[0.16em] text-white/30">
-							{new Date(notification.createdAt).toLocaleString()}
-						</p>
+						<time
+							dateTime={notification.createdAt}
+							title={new Date(notification.createdAt).toLocaleString()}
+							className="mt-1 block text-[11px] uppercase tracking-[0.16em] text-white/30"
+						>
+							{getTimeAgo(notification.createdAt)}
+						</time>
 					</div>
 				</div>
 			</button>
