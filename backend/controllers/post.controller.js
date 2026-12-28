@@ -1,9 +1,25 @@
 import mongoose from "mongoose";
 import Post from "../models/post.model.js";
 import User from "../models/user.model.js";
+import Favorite from "../models/favorite.model.js";
 import uploadToCloudinary from "../utils/uploadToCloudinary.js";
 import deleteFromCloudinary from "../utils/deleteFromCloudinary.js";
 import { createNotification } from "../utils/createNotification.js";
+
+const addFavoriteStatus = async (posts, userId) => {
+	const favoritePostIds = await Favorite.find({
+		user: userId,
+		post: { $in: posts.map((post) => post._id) },
+	}).distinct("post");
+	const favoriteIdSet = new Set(
+		favoritePostIds.map((postId) => postId.toString())
+	);
+
+	return posts.map((post) => ({
+		...post.toObject(),
+		isFavorited: favoriteIdSet.has(post._id.toString()),
+	}));
+};
 
 export const createPost = async (req, res) => {
 	let uploadedImage = null;
@@ -108,6 +124,10 @@ export const getFeed = async (req, res) => {
 			.sort({ createdAt: -1 })
 			.skip(skip)
 			.limit(limit);
+		const postsWithFavoriteStatus = await addFavoriteStatus(
+			posts,
+			req.user._id
+		);
 
 		const totalPosts = await Post.countDocuments({
 			user: { $in: userIds },
@@ -117,7 +137,7 @@ export const getFeed = async (req, res) => {
 
 		return res.status(200).json({
 			success: true,
-			posts,
+			posts: postsWithFavoriteStatus,
 			pagination: {
 				page,
 				limit,
@@ -165,6 +185,10 @@ export const getUserPosts = async (req, res) => {
 			.sort({ createdAt: -1 })
 			.skip(skip)
 			.limit(limit);
+		const postsWithFavoriteStatus = await addFavoriteStatus(
+			posts,
+			req.user._id
+		);
 
 		const totalPosts = await Post.countDocuments({
 			user: user._id,
@@ -174,7 +198,7 @@ export const getUserPosts = async (req, res) => {
 
 		return res.status(200).json({
 			success: true,
-			posts,
+			posts: postsWithFavoriteStatus,
 			pagination: {
 				page,
 				limit,
@@ -184,6 +208,130 @@ export const getUserPosts = async (req, res) => {
 		});
 	} catch (error) {
 		console.error("Get User Posts Error:", error.message);
+
+		return res.status(500).json({
+			success: false,
+			message: "Internal Server Error",
+		});
+	}
+};
+export const getFavoritePosts = async (req, res) => {
+	try {
+		const page = Math.max(parseInt(req.query.page) || 1, 1);
+		const limit = Math.min(
+			Math.max(parseInt(req.query.limit) || 10, 1),
+			50
+		);
+		const skip = (page - 1) * limit;
+
+		const [favorites, totalPosts] = await Promise.all([
+			Favorite.find({ user: req.user._id })
+				.sort({ createdAt: -1, _id: -1 })
+				.skip(skip)
+				.limit(limit)
+				.populate({
+					path: "post",
+					populate: {
+						path: "user",
+						select: "name username profilePic.url",
+					},
+				}),
+			Favorite.countDocuments({ user: req.user._id }),
+		]);
+
+		const posts = favorites
+			.filter((favorite) => favorite.post)
+			.map((favorite) => ({
+				...favorite.post.toObject(),
+				isFavorited: true,
+			}));
+
+		return res.status(200).json({
+			success: true,
+			posts,
+			pagination: {
+				page,
+				limit,
+				totalPosts,
+				hasMore: skip + posts.length < totalPosts,
+			},
+		});
+	} catch (error) {
+		console.error("Get Favorite Posts Error:", error.message);
+
+		return res.status(500).json({
+			success: false,
+			message: "Internal Server Error",
+		});
+	}
+};
+export const favoritePost = async (req, res) => {
+	try {
+		const { id } = req.params;
+
+		if (!mongoose.Types.ObjectId.isValid(id)) {
+			return res.status(400).json({
+				success: false,
+				message: "Invalid post ID",
+			});
+		}
+
+		const postExists = await Post.exists({ _id: id });
+		if (!postExists) {
+			return res.status(404).json({
+				success: false,
+				message: "Post not found",
+			});
+		}
+
+		await Favorite.updateOne(
+			{ user: req.user._id, post: id },
+			{ $setOnInsert: { user: req.user._id, post: id } },
+			{ upsert: true }
+		);
+
+		return res.status(200).json({
+			success: true,
+			isFavorited: true,
+		});
+	} catch (error) {
+		if (error.code === 11000) {
+			return res.status(200).json({
+				success: true,
+				isFavorited: true,
+			});
+		}
+
+		console.error("Favorite Post Error:", error.message);
+
+		return res.status(500).json({
+			success: false,
+			message: "Internal Server Error",
+		});
+	}
+};
+export const unfavoritePost = async (req, res) => {
+	try {
+		const { id } = req.params;
+
+		if (!mongoose.Types.ObjectId.isValid(id)) {
+			return res.status(400).json({
+				success: false,
+				message: "Invalid post ID",
+			});
+		}
+
+		await Favorite.deleteOne({
+			user: req.user._id,
+			post: id,
+		});
+
+		return res.status(200).json({
+			success: true,
+			isFavorited: false,
+		});
+	} catch (error) {
+		console.error("Unfavorite Post Error:", error.message);
 
 		return res.status(500).json({
 			success: false,

@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
 	FiBell,
+	FiBookmark,
 	FiCompass,
 	FiHome,
 	FiLogOut,
@@ -67,6 +68,11 @@ const Sidebar = () => {
 					<Link to="/notifications" className={navItemClass("/notifications")}>
 						<FiBell className="text-base" />
 						<span>Notifications</span>
+					</Link>
+
+					<Link to="/saved" className={navItemClass("/saved")}>
+						<FiBookmark className="text-base" />
+						<span>Saved</span>
 					</Link>
 
 					<Link to="/search" className={navItemClass("/search")}>

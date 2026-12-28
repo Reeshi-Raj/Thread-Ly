@@ -44,3 +44,20 @@ export const toggleLike = async (postId) => {
 
 	return response.data;
 };
+export const favoritePost = async (postId) => {
+	const response = await api.put(`/posts/${postId}/favorite`);
+
+	return response.data;
+};
+export const unfavoritePost = async (postId) => {
+	const response = await api.delete(`/posts/${postId}/favorite`);
+
+	return response.data;
+};
+export const getFavoritePosts = async (page = 1, limit = 10) => {
+	const response = await api.get("/posts/favorites", {
+		params: { page, limit },
+	});
+
+	return response.data;
+};

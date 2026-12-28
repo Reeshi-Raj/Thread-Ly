@@ -6,13 +6,19 @@ import {
 } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
+  FiBookmark,
   FiHeart,
   FiMessageCircle,
   FiShare2,
   FiTrash2,
 } from "react-icons/fi";
 
-import { deletePost, toggleLike } from "../services/post.service";
+import {
+  deletePost,
+  favoritePost,
+  toggleLike,
+  unfavoritePost,
+} from "../services/post.service";
 import { getMe } from "../services/auth.service";
 import { getPostComments, createComment } from "../services/comment.service";
 import { useEffect, useRef, useState } from "react";
@@ -21,6 +27,57 @@ import PaginationControls from "./PaginationControls";
 import { getTimeAgo } from "../utils/time";
 
 const COMMENT_PAGE_SIZE = 10;
+
+const FavoriteToggle = ({ post }) => {
+  const queryClient = useQueryClient();
+  const [isFavorited, setIsFavorited] = useState(Boolean(post.isFavorited));
+
+  useEffect(() => {
+    setIsFavorited(Boolean(post.isFavorited));
+  }, [post.isFavorited]);
+
+  const favoriteMutation = useMutation({
+    mutationFn: ({ shouldFavorite }) =>
+      shouldFavorite ? favoritePost(post._id) : unfavoritePost(post._id),
+    onSuccess: async (_data, { shouldFavorite }) => {
+      setIsFavorited(shouldFavorite);
+      toast.success(
+        shouldFavorite ? "Post saved to favorites" : "Post removed from favorites"
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["feed"] }),
+        queryClient.invalidateQueries({ queryKey: ["userPosts"] }),
+        queryClient.invalidateQueries({ queryKey: ["savedPosts"] }),
+      ]);
+    },
+    onError: (error) => {
+      toast.error(
+        error.response?.data?.message || "Failed to update favorite"
+      );
+    },
+  });
+
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        favoriteMutation.mutate({ shouldFavorite: !isFavorited })
+      }
+      disabled={favoriteMutation.isPending}
+      aria-label={isFavorited ? "Remove from favorites" : "Add to favorites"}
+      aria-pressed={isFavorited}
+      title={isFavorited ? "Remove from favorites" : "Add to favorites"}
+      className={`inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/2 px-3 py-1.5 transition disabled:cursor-not-allowed disabled:opacity-50 ${
+        isFavorited
+          ? "border-white/20 bg-white/10 text-white"
+          : "text-white/60 hover:border-white/20 hover:text-white"
+      }`}
+    >
+      <FiBookmark className={isFavorited ? "fill-current" : ""} />
+      <span>{isFavorited ? "Saved" : "Save"}</span>
+    </button>
+  );
+};
 
 const PostCard = ({ post, targetPostId, targetCommentId }) => {
   const queryClient = useQueryClient();
@@ -177,7 +234,10 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
               <p className="text-sm italic text-white/40">This post was deleted.</p>
             </div>
 
-            <div className="mt-4 text-sm text-white/40">💬 {post.comments?.length || 0}</div>
+            <div className="mt-4 flex items-center gap-3 text-sm text-white/40">
+              <span>💬 {post.comments?.length || 0}</span>
+              <FavoriteToggle post={post} />
+            </div>
           </div>
         </div>
       </article>
@@ -223,7 +283,7 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
               </div>
             )}
 
-            <div className="mt-4 flex items-center gap-3 text-sm text-white/50">
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-white/50">
               <button
                 type="button"
                 onClick={handleLike}
@@ -254,6 +314,8 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
                 <FiShare2 className="text-base" />
                 <span>Share</span>
               </button>
+
+              <FavoriteToggle post={post} />
 
               {isOwner && !post.isDeleted && (
                 <button

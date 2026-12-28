@@ -14,6 +14,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Profile from "./pages/Profile";
 import NotificationsPage from "./pages/NotificationsPage";
 import Search from "./pages/Search";
+import SavedPosts from "./pages/SavedPosts";
 
 const App = () => {
 	return (
@@ -26,6 +27,7 @@ const App = () => {
 						<Route path="/create" element={<Create />} />
 						<Route path="/profile/:username" element={<Profile />} />
 						<Route path="/notifications" element={<NotificationsPage />}/>
+						<Route path="/saved" element={<SavedPosts />} />
 						<Route path="/search" element={<Search />} />
 					</Route>
 				</Route>

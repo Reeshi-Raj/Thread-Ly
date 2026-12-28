@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
 	FiBell,
+	FiBookmark,
 	FiHome,
 	FiLogOut,
 	FiPlus,
@@ -59,6 +60,15 @@ const MobileNav = () => {
 
 				<Link to="/notifications" className={itemClass(isActive("/notifications"))}>
 					<FiBell className="text-lg" />
+				</Link>
+
+				<Link
+					to="/saved"
+					className={itemClass(isActive("/saved"))}
+					aria-label="Saved posts"
+					title="Saved posts"
+				>
+					<FiBookmark className="text-lg" />
 				</Link>
 
 				<Link to="/search" className={itemClass(isActive("/search"))}>
