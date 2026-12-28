@@ -64,8 +64,8 @@ const NotificationCard = ({ notification }) => {
 		onSuccess: () => {
 			if (notification.isRead) return;
 
-			queryClient.setQueryData(
-				["notifications"],
+			queryClient.setQueriesData(
+				{ queryKey: ["notifications"] },
 				(oldData) => {
 					if (!oldData) return oldData;
 

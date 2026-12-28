@@ -7,16 +7,20 @@ import { getUserPosts } from "../services/post.service";
 import { getMe } from "../services/auth.service";
 import PostCard from "../components/PostCard";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import EditProfileModal from "../components/EditProfileModal";
+import PaginationControls from "../components/PaginationControls";
 import { updateProfile, updatePassword } from "../services/user.service";
 import { useNavigate } from "react-router-dom";
 import {followUser,unfollowUser} from "../services/user.service";
+
+const PAGE_SIZE = 10;
 
 const Profile = () => {
     const navigate = useNavigate();
 	const { username } = useParams();
 	const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+	const [postsPage, setPostsPage] = useState(1);
     const queryClient = useQueryClient();
     const updateProfileMutation = useMutation({
 	mutationFn: updateProfile,
@@ -109,9 +113,10 @@ const handleSaveProfile = ({
 	    data: postsData,
 	    isLoading: postsLoading,
 	    isError: postsError,
+	    isFetching: postsFetching,
     } = useQuery({
-	    queryKey: ["userPosts", username],
-	    queryFn: () => getUserPosts(username),
+	    queryKey: ["userPosts", username, postsPage],
+	    queryFn: () => getUserPosts(username, postsPage, PAGE_SIZE),
 	    enabled: !!username,
     });
 
@@ -121,8 +126,22 @@ const handleSaveProfile = ({
     });
 
     const posts = postsData?.posts || [];
+	const postsPagination = postsData?.pagination;
+	const totalPostPages = postsPagination
+		? Math.max(1, Math.ceil(postsPagination.totalPosts / postsPagination.limit))
+		: 0;
     const user = data?.user;
     const isOwnProfile = meData?.user?._id === user?._id;
+
+	useEffect(() => {
+		setPostsPage(1);
+	}, [username]);
+
+	useEffect(() => {
+		if (totalPostPages && postsPage > totalPostPages) {
+			setPostsPage(totalPostPages);
+		}
+	}, [postsPage, totalPostPages]);
 
 	const followMutation = useMutation({
 	mutationFn: followUser,
@@ -302,6 +321,12 @@ const isFollowPending =followMutation.isPending || unfollowMutation.isPending;
 		<PostCard key={post._id} post={post} />
 	))}
 </div>
+	<PaginationControls
+		page={postsPage}
+		totalPages={totalPostPages}
+		isFetching={postsFetching}
+		onPageChange={setPostsPage}
+	/>
     <EditProfileModal
 	    user={user}
 	    isOpen={isEditModalOpen}

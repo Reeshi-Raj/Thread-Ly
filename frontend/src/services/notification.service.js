@@ -1,7 +1,9 @@
 import api from "../lib/axios";
 
-export const getNotifications = async () => {
-	const response = await api.get("/notifications");
+export const getNotifications = async (page = 1, limit = 20) => {
+	const response = await api.get("/notifications", {
+		params: { page, limit },
+	});
 
 	return response.data;
 };

@@ -1,26 +1,42 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 
 import CreatePost from "../components/CreatePost";
+import PaginationControls from "../components/PaginationControls";
 import PostCard from "../components/PostCard";
 import { getFeed } from "../services/post.service";
+
+const PAGE_SIZE = 10;
 
 const Home = () => {
 	const [searchParams] = useSearchParams();
 	const targetPostId = searchParams.get("post");
 	const targetCommentId = searchParams.get("comment");
+	const [page, setPage] = useState(1);
 
 	const {
 		data,
 		isLoading,
 		isError,
+		isFetching,
 		error,
 	} = useQuery({
-		queryKey: ["feed"],
-		queryFn: () => getFeed(1, 10),
+		queryKey: ["feed", page],
+		queryFn: () => getFeed(page, PAGE_SIZE),
 	});
 
 	const posts = data?.posts || [];
+	const pagination = data?.pagination;
+	const totalPages = pagination
+		? Math.max(1, Math.ceil(pagination.totalPosts / pagination.limit))
+		: 0;
+
+	useEffect(() => {
+		if (totalPages && page > totalPages) {
+			setPage(totalPages);
+		}
+	}, [page, totalPages]);
 
 	if (isLoading) {
 		return (
@@ -91,6 +107,12 @@ const Home = () => {
 					/>
 				))
 			)}
+			<PaginationControls
+				page={page}
+				totalPages={totalPages}
+				isFetching={isFetching}
+				onPageChange={setPage}
+			/>
 		</section>
 	);
 };

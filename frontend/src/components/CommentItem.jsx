@@ -14,10 +14,14 @@ import {
 } from "../services/comment.service";
 import { useEffect, useState } from "react";
 import { getTimeAgo } from "../utils/time";
+import PaginationControls from "./PaginationControls";
+
+const REPLY_PAGE_SIZE = 10;
 
 const CommentItem = ({ comment, targetCommentId }) => {
 	const queryClient = useQueryClient();
 	const [showReplies, setShowReplies] = useState(false);
+	const [repliesPage, setRepliesPage] = useState(1);
 	const [showReplyForm, setShowReplyForm] = useState(false);
 	const [replyText, setReplyText] = useState("");
 
@@ -39,11 +43,19 @@ const CommentItem = ({ comment, targetCommentId }) => {
 	const {
 		data: repliesData,
 		isLoading,
+		isFetching,
 	} = useQuery({
-		queryKey: ["replies", comment._id],
-		queryFn: () => getCommentReplies(comment._id),
+		queryKey: ["replies", comment._id, repliesPage],
+		queryFn: () => getCommentReplies(comment._id, repliesPage, REPLY_PAGE_SIZE),
 		enabled: showReplies,
 	});
+	const repliesTotalPages = repliesData?.pagination?.totalPages || 0;
+
+	useEffect(() => {
+		if (repliesTotalPages && repliesPage > repliesTotalPages) {
+			setRepliesPage(repliesTotalPages);
+		}
+	}, [repliesPage, repliesTotalPages]);
 
 	useEffect(() => {
 		if (targetCommentId === comment._id) {
@@ -65,6 +77,8 @@ const CommentItem = ({ comment, targetCommentId }) => {
 		onSuccess: async () => {
 			setReplyText("");
 			setShowReplyForm(false);
+			const totalReplies = repliesData?.pagination?.totalReplies ?? comment.repliesCount ?? 0;
+			setRepliesPage(Math.max(1, Math.ceil((totalReplies + 1) / REPLY_PAGE_SIZE)));
 			await queryClient.invalidateQueries({
 				queryKey: ["replies", comment._id],
 			});
@@ -310,6 +324,12 @@ const CommentItem = ({ comment, targetCommentId }) => {
 							</div>
 						</div>
 					))}
+					<PaginationControls
+						page={repliesPage}
+						totalPages={repliesTotalPages}
+						isFetching={isFetching}
+						onPageChange={setRepliesPage}
+					/>
 				</div>
 			)}
 		</div>

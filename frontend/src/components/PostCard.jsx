@@ -17,7 +17,10 @@ import { getMe } from "../services/auth.service";
 import { getPostComments, createComment } from "../services/comment.service";
 import { useEffect, useRef, useState } from "react";
 import CommentItem from "./CommentItem";
+import PaginationControls from "./PaginationControls";
 import { getTimeAgo } from "../utils/time";
+
+const COMMENT_PAGE_SIZE = 10;
 
 const PostCard = ({ post, targetPostId, targetCommentId }) => {
   const queryClient = useQueryClient();
@@ -70,6 +73,7 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
   );
 
   const [showComments, setShowComments] = useState(false);
+  const [commentsPage, setCommentsPage] = useState(1);
   const isTargetPost = targetPostId === post._id;
 
   useEffect(() => {
@@ -82,11 +86,20 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
     data: commentsData,
     isLoading: commentsLoading,
     isError: commentsError,
+    isFetching: commentsFetching,
   } = useQuery({
-    queryKey: ["comments", post._id],
-    queryFn: () => getPostComments(post._id),
+    queryKey: ["comments", post._id, commentsPage],
+    queryFn: () => getPostComments(post._id, commentsPage, COMMENT_PAGE_SIZE),
     enabled: showComments,
   });
+  const commentsPagination = commentsData?.pagination;
+  const commentsTotalPages = commentsPagination?.totalPages || 0;
+
+  useEffect(() => {
+    if (commentsTotalPages && commentsPage > commentsTotalPages) {
+      setCommentsPage(commentsTotalPages);
+    }
+  }, [commentsPage, commentsTotalPages]);
 
   useEffect(() => {
     if (!isTargetPost) return;
@@ -124,6 +137,7 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
     mutationFn: () => createComment(post._id, commentText.trim()),
     onSuccess: async () => {
       setCommentText("");
+      setCommentsPage(1);
       await queryClient.invalidateQueries({ queryKey: ["comments", post._id] });
       await queryClient.invalidateQueries({ queryKey: ["feed"] });
       await queryClient.invalidateQueries({ queryKey: ["userPosts"] });
@@ -298,6 +312,12 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
                     targetCommentId={targetCommentId}
                   />
                 ))}
+                <PaginationControls
+                  page={commentsPage}
+                  totalPages={commentsTotalPages}
+                  isFetching={commentsFetching}
+                  onPageChange={setCommentsPage}
+                />
               </div>
             )}
           </div>
