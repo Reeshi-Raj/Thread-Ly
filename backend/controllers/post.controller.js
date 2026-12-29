@@ -23,7 +23,11 @@ const addFavoriteStatus = async (posts, userId) => {
 
 const canViewProfilePosts = (viewerId, profileUser) =>
 	viewerId?.toString() === profileUser._id.toString() ||
-	!profileUser.isPrivate;
+	(!profileUser.isPrivate &&
+		!profileUser.blockedUsers.some(
+			(blockedUserId) =>
+				blockedUserId.toString() === viewerId?.toString()
+		));
 
 export const createPost = async (req, res) => {
 	let uploadedImage = null;
@@ -170,7 +174,9 @@ export const getUserPosts = async (req, res) => {
 
 		const skip = (page - 1) * limit;
 
-		const user = await User.findOne({ username }).select("_id isPrivate");
+		const user = await User.findOne({ username }).select(
+			"_id isPrivate blockedUsers"
+		);
 
 		if (!user) {
 			return res.status(404).json({
@@ -238,7 +244,9 @@ export const getUserLikedPosts = async (req, res) => {
 		);
 		const skip = (page - 1) * limit;
 
-		const user = await User.findOne({ username }).select("_id isPrivate");
+		const user = await User.findOne({ username }).select(
+			"_id isPrivate blockedUsers"
+		);
 
 		if (!user) {
 			return res.status(404).json({

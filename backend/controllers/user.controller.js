@@ -209,8 +209,18 @@ export const getUserProfile = async (req, res) => {
 			: false;
 		const isOwnProfile =
 			currentUserId?.toString() === user._id.toString();
+		const isBlockedByUser = currentUserId
+			? user.blockedUsers.some((blockedUserId) =>
+					blockedUserId.equals(currentUserId)
+			  )
+			: false;
+		const isBlockedByMe = currentUserId
+			? req.user.blockedUsers.some((blockedUserId) =>
+					blockedUserId.equals(user._id)
+			  )
+			: false;
 		const canViewPosts =
-			isOwnProfile || !user.isPrivate;
+			isOwnProfile || (!user.isPrivate && !isBlockedByUser);
 
 		return res.status(200).json({
 			success: true,
@@ -228,6 +238,8 @@ export const getUserProfile = async (req, res) => {
 				isPrivate: Boolean(user.isPrivate),
 				isOwnProfile,
 				canViewPosts,
+				isBlockedByUser,
+				isBlockedByMe,
 			},
 		});
 	} catch (error) {
@@ -456,6 +468,19 @@ export const followUser = async (req, res) => {
 			});
 		}
 
+		if (
+			userToFollow.blockedUsers.some((blockedUserId) =>
+				blockedUserId.equals(currentUserId)
+			)
+		) {
+			await session.abortTransaction();
+			return res.status(403).json({
+				success: false,
+				message: "You are blocked by this user",
+				isBlockedByUser: true,
+			});
+		}
+
 		const currentUser = await User.findById(currentUserId).session(
 			session
 		);
@@ -466,6 +491,19 @@ export const followUser = async (req, res) => {
 			return res.status(404).json({
 				success: false,
 				message: "Current user not found",
+			});
+		}
+
+		if (
+			currentUser.blockedUsers.some((blockedUserId) =>
+				blockedUserId.equals(userToFollow._id)
+			)
+		) {
+			await session.abortTransaction();
+			return res.status(403).json({
+				success: false,
+				message: "Unblock this user before following",
+				isBlockedByMe: true,
 			});
 		}
 
@@ -590,5 +628,102 @@ export const unfollowUser = async (req, res) => {
 		});
 	} finally {
 		session.endSession();
+	}
+};
+
+export const blockUser = async (req, res) => {
+	const session = await mongoose.startSession();
+
+	try {
+		const targetUserId = req.params.id;
+		const currentUserId = req.user._id;
+
+		if (currentUserId.toString() === targetUserId) {
+			return res.status(400).json({
+				success: false,
+				message: "You cannot block yourself",
+			});
+		}
+
+		session.startTransaction();
+
+		const [currentUser, targetUser] = await Promise.all([
+			User.findById(currentUserId).session(session),
+			User.findById(targetUserId).session(session),
+		]);
+
+		if (!targetUser) {
+			await session.abortTransaction();
+			return res.status(404).json({
+				success: false,
+				message: "User not found",
+			});
+		}
+
+		if (!currentUser) {
+			await session.abortTransaction();
+			return res.status(404).json({
+				success: false,
+				message: "Current user not found",
+			});
+		}
+
+		if (!currentUser.blockedUsers.includes(targetUser._id)) {
+			currentUser.blockedUsers.push(targetUser._id);
+		}
+
+		currentUser.following.pull(targetUser._id);
+		currentUser.followers.pull(targetUser._id);
+		targetUser.followers.pull(currentUser._id);
+		targetUser.following.pull(currentUser._id);
+
+		await currentUser.save({ session });
+		await targetUser.save({ session });
+
+		await session.commitTransaction();
+
+		return res.status(200).json({
+			success: true,
+			message: "User blocked successfully",
+		});
+	} catch (error) {
+		await session.abortTransaction();
+		console.error("Block User Error:", error.message);
+		return res.status(500).json({
+			success: false,
+			message: "Internal Server Error",
+		});
+	} finally {
+		session.endSession();
+	}
+};
+
+export const unblockUser = async (req, res) => {
+	try {
+		const targetUserId = req.params.id;
+		const currentUserId = req.user._id;
+
+		const currentUser = await User.findById(currentUserId);
+
+		if (!currentUser) {
+			return res.status(404).json({
+				success: false,
+				message: "Current user not found",
+			});
+		}
+
+		currentUser.blockedUsers.pull(targetUserId);
+		await currentUser.save();
+
+		return res.status(200).json({
+			success: true,
+			message: "User unblocked successfully",
+		});
+	} catch (error) {
+		console.error("Unblock User Error:", error.message);
+		return res.status(500).json({
+			success: false,
+			message: "Internal Server Error",
+		});
 	}
 };

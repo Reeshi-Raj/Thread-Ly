@@ -12,7 +12,7 @@ import EditProfileModal from "../components/EditProfileModal";
 import PaginationControls from "../components/PaginationControls";
 import { updateProfile, updatePassword } from "../services/user.service";
 import { useNavigate } from "react-router-dom";
-import {followUser,unfollowUser} from "../services/user.service";
+import {followUser,unfollowUser,blockUser,unblockUser} from "../services/user.service";
 
 const PAGE_SIZE = 10;
 
@@ -222,6 +222,54 @@ const unfollowMutation = useMutation({
 	},
 });
 
+const blockMutation = useMutation({
+	mutationFn: blockUser,
+
+	onSuccess: async () => {
+		toast.success("User blocked successfully");
+		await queryClient.invalidateQueries({
+			queryKey: ["profile", username],
+		});
+		await queryClient.invalidateQueries({
+			queryKey: ["me"],
+		});
+		queryClient.removeQueries({
+			queryKey: ["userPosts", username],
+		});
+		queryClient.removeQueries({
+			queryKey: ["userLikedPosts", username],
+		});
+	},
+
+	onError: (error) => {
+		toast.error(
+			error.response?.data?.message ||
+				"Failed to block user"
+		);
+	},
+});
+
+const unblockMutation = useMutation({
+	mutationFn: unblockUser,
+
+	onSuccess: async () => {
+		toast.success("User unblocked successfully");
+		await queryClient.invalidateQueries({
+			queryKey: ["profile", username],
+		});
+		await queryClient.invalidateQueries({
+			queryKey: ["me"],
+		});
+	},
+
+	onError: (error) => {
+		toast.error(
+			error.response?.data?.message ||
+				"Failed to unblock user"
+		);
+	},
+});
+
 const handleFollowToggle = () => {
 	if (user.isFollowing) {
 		unfollowMutation.mutate(user._id);
@@ -230,6 +278,8 @@ const handleFollowToggle = () => {
 	}
 };
 const isFollowPending =followMutation.isPending || unfollowMutation.isPending;
+const isBlockPending =
+	blockMutation.isPending || unblockMutation.isPending;
 
 	if (isLoading) {
 		return (
@@ -287,22 +337,49 @@ const isFollowPending =followMutation.isPending || unfollowMutation.isPending;
 							Edit Profile
 						</button>
 					) : (
+						<div className="flex gap-2">
 						<button
 							type="button"
 							onClick={handleFollowToggle}
-							disabled={isFollowPending}
+							disabled={
+								isFollowPending ||
+								isBlockPending ||
+								user.isBlockedByUser ||
+								user.isBlockedByMe
+							}
 							className={`rounded-full px-5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-								user.isFollowing
+								user.isBlockedByUser
+									? "border border-red-500/30 text-red-300"
+									: user.isFollowing
 									? "border border-white/20 text-white hover:bg-white/10"
 									: "bg-white text-black hover:bg-white/90"
 							}`}
 						>
 							{isFollowPending
 								? "Loading..."
-								: user.isFollowing
+								: user.isBlockedByUser
+									? "Blocked"
+									: user.isFollowing
 									? "Following"
 									: "Follow"}
 						</button>
+						<button
+							type="button"
+							onClick={() =>
+								user.isBlockedByMe
+									? unblockMutation.mutate(user._id)
+									: blockMutation.mutate(user._id)
+							}
+							disabled={isBlockPending}
+							className="rounded-full border border-red-500/30 px-4 py-2 text-sm font-semibold text-red-300 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							{isBlockPending
+								? "Loading..."
+								: user.isBlockedByMe
+									? "Unblock"
+									: "Block"}
+						</button>
+						</div>
 					)}
 				</div>
 
@@ -332,7 +409,19 @@ const isFollowPending =followMutation.isPending || unfollowMutation.isPending;
 					</span>
 				</div>
 			</div>
-			{canViewPosts ? (
+			{user.isBlockedByUser ? (
+				<div className="px-6 py-16 text-center">
+					<div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-red-500/20 bg-red-500/5 text-2xl text-red-300">
+						🔒
+					</div>
+					<h2 className="mt-5 text-lg font-semibold text-white">
+						You are blocked by this user
+					</h2>
+					<p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-white/50">
+						You cannot view this user&apos;s posts or liked posts.
+					</p>
+				</div>
+			) : canViewPosts ? (
 			<div
 				role="tablist"
 				aria-label="Profile posts"

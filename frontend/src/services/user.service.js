@@ -50,3 +50,13 @@ export const unfollowUser = async (userId) => {
 
 	return response.data;
 };
+
+export const blockUser = async (userId) => {
+	const response = await api.post(`/users/block/${userId}`);
+	return response.data;
+};
+
+export const unblockUser = async (userId) => {
+	const response = await api.post(`/users/unblock/${userId}`);
+	return response.data;
+};
