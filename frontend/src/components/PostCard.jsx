@@ -47,6 +47,7 @@ const FavoriteToggle = ({ post }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["feed"] }),
         queryClient.invalidateQueries({ queryKey: ["userPosts"] }),
+        queryClient.invalidateQueries({ queryKey: ["userLikedPosts"] }),
         queryClient.invalidateQueries({ queryKey: ["savedPosts"] }),
       ]);
     },
@@ -89,6 +90,7 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
       toast.success(data.message || "Post deleted successfully");
       await queryClient.invalidateQueries({ queryKey: ["feed"] });
       await queryClient.invalidateQueries({ queryKey: ["userPosts"] });
+      await queryClient.invalidateQueries({ queryKey: ["userLikedPosts"] });
     },
     onError: (error) => {
       toast.error(error.response?.data?.message || "Failed to delete post");
@@ -114,6 +116,7 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["feed"] });
       await queryClient.invalidateQueries({ queryKey: ["userPosts"] });
+      await queryClient.invalidateQueries({ queryKey: ["userLikedPosts"] });
     },
     onError: (error) => {
       toast.error(error.response?.data?.message || "Failed to like post");
@@ -198,6 +201,7 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
       await queryClient.invalidateQueries({ queryKey: ["comments", post._id] });
       await queryClient.invalidateQueries({ queryKey: ["feed"] });
       await queryClient.invalidateQueries({ queryKey: ["userPosts"] });
+      await queryClient.invalidateQueries({ queryKey: ["userLikedPosts"] });
     },
     onError: (error) => {
       toast.error(error.response?.data?.message || "Failed to create comment");

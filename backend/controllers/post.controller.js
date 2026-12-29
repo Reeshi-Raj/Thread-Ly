@@ -215,6 +215,66 @@ export const getUserPosts = async (req, res) => {
 		});
 	}
 };
+
+export const getUserLikedPosts = async (req, res) => {
+	try {
+		const { username } = req.params;
+		const page = Math.max(parseInt(req.query.page) || 1, 1);
+		const limit = Math.min(
+			Math.max(parseInt(req.query.limit) || 10, 1),
+			50
+		);
+		const skip = (page - 1) * limit;
+
+		const user = await User.findOne({ username }).select("_id");
+
+		if (!user) {
+			return res.status(404).json({
+				success: false,
+				message: "User not found",
+			});
+		}
+
+		const filter = {
+			likes: user._id,
+			isDeleted: { $ne: true },
+		};
+		const [posts, totalPosts] = await Promise.all([
+			Post.find(filter)
+				.populate(
+					"user",
+					"name username profilePic.url"
+				)
+				.sort({ createdAt: -1 })
+				.skip(skip)
+				.limit(limit),
+			Post.countDocuments(filter),
+		]);
+		const postsWithFavoriteStatus = await addFavoriteStatus(
+			posts,
+			req.user._id
+		);
+
+		return res.status(200).json({
+			success: true,
+			posts: postsWithFavoriteStatus,
+			pagination: {
+				page,
+				limit,
+				totalPosts,
+				hasMore: skip + posts.length < totalPosts,
+			},
+		});
+	} catch (error) {
+		console.error("Get User Liked Posts Error:", error.message);
+
+		return res.status(500).json({
+			success: false,
+			message: "Internal Server Error",
+		});
+	}
+};
+
 export const getFavoritePosts = async (req, res) => {
 	try {
 		const page = Math.max(parseInt(req.query.page) || 1, 1);

@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 
 import { getUserProfile } from "../services/user.service";
-import { getUserPosts } from "../services/post.service";
+import { getUserLikedPosts, getUserPosts } from "../services/post.service";
 import { getMe } from "../services/auth.service";
 import PostCard from "../components/PostCard";
 
@@ -21,6 +21,7 @@ const Profile = () => {
 	const { username } = useParams();
 	const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 	const [postsPage, setPostsPage] = useState(1);
+	const [activeTab, setActiveTab] = useState("posts");
     const queryClient = useQueryClient();
     const updateProfileMutation = useMutation({
 	mutationFn: updateProfile,
@@ -115,8 +116,14 @@ const handleSaveProfile = ({
 	    isError: postsError,
 	    isFetching: postsFetching,
     } = useQuery({
-	    queryKey: ["userPosts", username, postsPage],
-	    queryFn: () => getUserPosts(username, postsPage, PAGE_SIZE),
+	    queryKey:
+			activeTab === "posts"
+				? ["userPosts", username, postsPage]
+				: ["userLikedPosts", username, postsPage],
+	    queryFn: () =>
+			activeTab === "posts"
+				? getUserPosts(username, postsPage, PAGE_SIZE)
+				: getUserLikedPosts(username, postsPage, PAGE_SIZE),
 	    enabled: !!username,
     });
 
@@ -135,7 +142,13 @@ const handleSaveProfile = ({
 
 	useEffect(() => {
 		setPostsPage(1);
+		setActiveTab("posts");
 	}, [username]);
+
+	const handleTabChange = (tab) => {
+		setActiveTab(tab);
+		setPostsPage(1);
+	};
 
 	useEffect(() => {
 		if (totalPostPages && postsPage > totalPostPages) {
@@ -295,6 +308,38 @@ const isFollowPending =followMutation.isPending || unfollowMutation.isPending;
 					</span>
 				</div>
 			</div>
+			<div
+				role="tablist"
+				aria-label="Profile posts"
+				className="flex border-b border-white/10"
+			>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={activeTab === "posts"}
+					onClick={() => handleTabChange("posts")}
+					className={`flex-1 px-4 py-3 text-sm font-semibold transition ${
+						activeTab === "posts"
+							? "border-b-2 border-white text-white"
+							: "text-white/50 hover:text-white"
+					}`}
+				>
+					Posts
+				</button>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={activeTab === "liked"}
+					onClick={() => handleTabChange("liked")}
+					className={`flex-1 px-4 py-3 text-sm font-semibold transition ${
+						activeTab === "liked"
+							? "border-b-2 border-white text-white"
+							: "text-white/50 hover:text-white"
+					}`}
+				>
+					Liked
+				</button>
+			</div>
             <div className="divide-y divide-white/10">
 	{postsLoading && (
 		<div className="p-6 text-center text-white/50">
@@ -313,7 +358,9 @@ const isFollowPending =followMutation.isPending || unfollowMutation.isPending;
 		!postsError &&
 		posts.length === 0 && (
 			<div className="p-6 text-center text-white/50">
-				No posts yet.
+				{activeTab === "liked"
+					? "No liked posts yet."
+					: "No posts yet."}
 			</div>
 		)}
 

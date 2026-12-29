@@ -3,6 +3,7 @@ import {
 	createPost,
 	getFeed,
 	getUserPosts,
+	getUserLikedPosts,
 	getFavoritePosts,
 	favoritePost,
 	unfavoritePost,
@@ -17,6 +18,7 @@ const router = express.Router();
 router.post("/create",protectRoute,upload.single("image"),createPost);
 router.get("/feed",protectRoute,getFeed);
 router.get("/favorites",protectRoute,getFavoritePosts);
+router.get("/user/:username/liked",protectRoute,getUserLikedPosts);
 router.get("/user/:username",protectRoute,getUserPosts);
 router.put("/:id/favorite",protectRoute,favoritePost);
 router.delete("/:id/favorite",protectRoute,unfavoritePost);

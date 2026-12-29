@@ -34,6 +34,22 @@ export const getUserPosts = async (
 	);
 	return response.data;
 };
+export const getUserLikedPosts = async (
+	username,
+	page = 1,
+	limit = 10
+) => {
+	const response = await api.get(
+		`/posts/user/${username}/liked`,
+		{
+			params: {
+				page,
+				limit,
+			},
+		}
+	);
+	return response.data;
+};
 export const deletePost = async (postId) => {
 	const response = await api.delete(`/posts/${postId}`);
 
