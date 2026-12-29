@@ -207,6 +207,10 @@ export const getUserProfile = async (req, res) => {
 		const isFollowing = currentUserId
 			? user.followers.includes(currentUserId)
 			: false;
+		const isOwnProfile =
+			currentUserId?.toString() === user._id.toString();
+		const canViewPosts =
+			isOwnProfile || !user.isPrivate;
 
 		return res.status(200).json({
 			success: true,
@@ -221,6 +225,9 @@ export const getUserProfile = async (req, res) => {
 				followersCount: user.followers.length,
 				followingCount: user.following.length,
 				isFollowing,
+				isPrivate: Boolean(user.isPrivate),
+				isOwnProfile,
+				canViewPosts,
 			},
 		});
 	} catch (error) {
@@ -237,7 +244,7 @@ export const updateProfile = async (req, res) => {
 	let oldProfilePic = null;
 
 	try {
-		const { name, username, bio } = req.body;
+		const { name, username, bio, isPrivate } = req.body;
 
 		const user = await User.findById(req.user._id);
 
@@ -267,6 +274,9 @@ export const updateProfile = async (req, res) => {
 		if (name) user.name = name;
 		if (username) user.username = username;
 		if (bio) user.bio = bio;
+		if (isPrivate !== undefined) {
+			user.isPrivate = isPrivate === true || isPrivate === "true";
+		}
 
 		// Upload new profile picture if provided
 		if (req.file) {
@@ -311,6 +321,7 @@ export const updateProfile = async (req, res) => {
 				profilePic: user.profilePic,
 				followers: user.followers,
 				following: user.following,
+				isPrivate: user.isPrivate,
 			},
 		});
 	} catch (error) {

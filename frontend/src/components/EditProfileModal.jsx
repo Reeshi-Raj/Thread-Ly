@@ -12,6 +12,7 @@ const EditProfileModal = ({
 		name: "",
 		username: "",
 		bio: "",
+		isPrivate: false,
 	});
 
 	const [passwordData, setPasswordData] = useState({
@@ -29,6 +30,7 @@ const EditProfileModal = ({
 				name: user.name || "",
 				username: user.username || "",
 				bio: user.bio || "",
+				isPrivate: Boolean(user.isPrivate),
 			});
 
 			setPasswordData({
@@ -219,6 +221,29 @@ const EditProfileModal = ({
 									className="w-full resize-none rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-white outline-none transition focus:border-white/30"
 								/>
 							</div>
+
+							<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-3">
+								<input
+									type="checkbox"
+									name="isPrivate"
+									checked={formData.isPrivate}
+									onChange={(event) =>
+										setFormData((previous) => ({
+											...previous,
+											isPrivate: event.target.checked,
+										}))
+									}
+									className="mt-1 h-4 w-4 accent-white"
+								/>
+								<span>
+									<span className="block text-sm font-medium text-white">
+										Private profile
+									</span>
+									<span className="mt-1 block text-xs leading-5 text-white/50">
+										Only you can view your posts and liked posts.
+									</span>
+								</span>
+							</label>
 						</>
 					)}
 

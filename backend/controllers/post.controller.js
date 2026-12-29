@@ -21,6 +21,10 @@ const addFavoriteStatus = async (posts, userId) => {
 	}));
 };
 
+const canViewProfilePosts = (viewerId, profileUser) =>
+	viewerId?.toString() === profileUser._id.toString() ||
+	!profileUser.isPrivate;
+
 export const createPost = async (req, res) => {
 	let uploadedImage = null;
 
@@ -166,12 +170,20 @@ export const getUserPosts = async (req, res) => {
 
 		const skip = (page - 1) * limit;
 
-		const user = await User.findOne({ username }).select("_id");
+		const user = await User.findOne({ username }).select("_id isPrivate");
 
 		if (!user) {
 			return res.status(404).json({
 				success: false,
 				message: "User not found",
+			});
+		}
+
+		if (!canViewProfilePosts(req.user._id, user)) {
+			return res.status(403).json({
+				success: false,
+				message: "This profile is private",
+				isPrivate: true,
 			});
 		}
 
@@ -226,12 +238,20 @@ export const getUserLikedPosts = async (req, res) => {
 		);
 		const skip = (page - 1) * limit;
 
-		const user = await User.findOne({ username }).select("_id");
+		const user = await User.findOne({ username }).select("_id isPrivate");
 
 		if (!user) {
 			return res.status(404).json({
 				success: false,
 				message: "User not found",
+			});
+		}
+
+		if (!canViewProfilePosts(req.user._id, user)) {
+			return res.status(403).json({
+				success: false,
+				message: "This profile is private",
+				isPrivate: true,
 			});
 		}
 

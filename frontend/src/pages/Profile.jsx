@@ -41,6 +41,19 @@ const Profile = () => {
 			queryKey: ["me"],
 		});
 
+		await queryClient.invalidateQueries({
+			queryKey: ["userPosts", username],
+		});
+		await queryClient.invalidateQueries({
+			queryKey: ["userLikedPosts", username],
+		});
+		queryClient.removeQueries({
+			queryKey: ["userPosts", username],
+		});
+		queryClient.removeQueries({
+			queryKey: ["userLikedPosts", username],
+		});
+
 		setIsEditModalOpen(false);
 
         navigate(`/profile/${data.user.username}`);
@@ -91,6 +104,7 @@ const handleSaveProfile = ({
 	data.append("name", formData.name);
 	data.append("username", formData.username);
 	data.append("bio", formData.bio);
+	data.append("isPrivate", String(Boolean(formData.isPrivate)));
 
 	if (profilePic) {
 		data.append("profilePic", profilePic);
@@ -124,7 +138,9 @@ const handleSaveProfile = ({
 			activeTab === "posts"
 				? getUserPosts(username, postsPage, PAGE_SIZE)
 				: getUserLikedPosts(username, postsPage, PAGE_SIZE),
-	    enabled: !!username,
+	    enabled: !!username && Boolean(data?.user?.canViewPosts),
+	    retry: (failureCount, error) =>
+			error?.response?.status === 403 ? false : failureCount < 2,
     });
 
     const { data: meData } = useQuery({
@@ -139,11 +155,19 @@ const handleSaveProfile = ({
 		: 0;
     const user = data?.user;
     const isOwnProfile = meData?.user?._id === user?._id;
+	const canViewPosts = Boolean(user?.canViewPosts);
 
 	useEffect(() => {
 		setPostsPage(1);
 		setActiveTab("posts");
 	}, [username]);
+
+	useEffect(() => {
+		if (!canViewPosts) {
+			setPostsPage(1);
+			setActiveTab("posts");
+		}
+	}, [canViewPosts]);
 
 	const handleTabChange = (tab) => {
 		setActiveTab(tab);
@@ -308,6 +332,7 @@ const isFollowPending =followMutation.isPending || unfollowMutation.isPending;
 					</span>
 				</div>
 			</div>
+			{canViewPosts ? (
 			<div
 				role="tablist"
 				aria-label="Profile posts"
@@ -340,6 +365,20 @@ const isFollowPending =followMutation.isPending || unfollowMutation.isPending;
 					Liked
 				</button>
 			</div>
+			) : (
+				<div className="px-6 py-16 text-center">
+					<div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/5 text-2xl text-white/70">
+						🔒
+					</div>
+					<h2 className="mt-5 text-lg font-semibold text-white">
+						This profile is private
+					</h2>
+					<p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-white/50">
+						Posts and liked posts are only visible to the profile owner.
+					</p>
+				</div>
+			)}
+			{canViewPosts && (
             <div className="divide-y divide-white/10">
 	{postsLoading && (
 		<div className="p-6 text-center text-white/50">
@@ -368,12 +407,15 @@ const isFollowPending =followMutation.isPending || unfollowMutation.isPending;
 		<PostCard key={post._id} post={post} />
 	))}
 </div>
+			)}
+			{canViewPosts && (
 	<PaginationControls
 		page={postsPage}
 		totalPages={totalPostPages}
 		isFetching={postsFetching}
 		onPageChange={setPostsPage}
 	/>
+			)}
     <EditProfileModal
 	    user={user}
 	    isOpen={isEditModalOpen}
