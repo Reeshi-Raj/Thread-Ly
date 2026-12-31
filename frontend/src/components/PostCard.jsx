@@ -9,6 +9,7 @@ import {
   FiBookmark,
   FiHeart,
   FiMessageCircle,
+  FiRepeat,
   FiShare2,
   FiTrash2,
 } from "react-icons/fi";
@@ -16,8 +17,10 @@ import {
 import {
   deletePost,
   favoritePost,
+  repostPost,
   toggleLike,
   unfavoritePost,
+  unrepostPost,
 } from "../services/post.service";
 import { getMe } from "../services/auth.service";
 import { getPostComments, createComment } from "../services/comment.service";
@@ -83,6 +86,8 @@ const FavoriteToggle = ({ post }) => {
 const PostCard = ({ post, targetPostId, targetCommentId }) => {
   const queryClient = useQueryClient();
   const postRef = useRef(null);
+  const isRepost = Boolean(post.repostOf);
+  const sourcePost = post.repostOf || post;
 
   const deleteMutation = useMutation({
     mutationFn: deletePost,
@@ -97,9 +102,30 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
     },
   });
 
+  const unrepostMutation = useMutation({
+    mutationFn: unrepostPost,
+    onSuccess: async () => {
+      toast.success("Repost removed");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["feed"] }),
+        queryClient.invalidateQueries({ queryKey: ["userPosts"] }),
+        queryClient.invalidateQueries({ queryKey: ["userLikedPosts"] }),
+      ]);
+    },
+    onError: (error) => {
+      toast.error(
+        error.response?.data?.message || "Failed to remove repost"
+      );
+    },
+  });
+
   const handleDelete = () => {
     if (window.confirm("Are you sure you want to delete this post?")) {
-      deleteMutation.mutate(post._id);
+      if (isRepost) {
+        unrepostMutation.mutate(sourcePost._id);
+      } else {
+        deleteMutation.mutate(post._id);
+      }
     }
   };
 
@@ -124,17 +150,43 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
   });
 
   const handleLike = () => {
-    if (post.isDeleted) return;
-    likeMutation.mutate(post._id);
+    if (sourcePost.isDeleted) return;
+    likeMutation.mutate(sourcePost._id);
   };
 
-  const isLiked = post.likes?.some(
+  const isLiked = sourcePost.likes?.some(
     (id) => id.toString() === currentUserId?.toString()
   );
 
+  const repostMutation = useMutation({
+    mutationFn: ({ postId, shouldRepost }) =>
+      shouldRepost ? repostPost(postId) : unrepostPost(postId),
+    onSuccess: async (_data, { shouldRepost }) => {
+      toast.success(shouldRepost ? "Post reposted" : "Repost removed");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["feed"] }),
+        queryClient.invalidateQueries({ queryKey: ["userPosts"] }),
+        queryClient.invalidateQueries({ queryKey: ["userLikedPosts"] }),
+      ]);
+    },
+    onError: (error) => {
+      toast.error(
+        error.response?.data?.message || "Failed to update repost"
+      );
+    },
+  });
+
+  const handleRepost = () => {
+    if (sourcePost.isDeleted) return;
+    repostMutation.mutate({
+      postId: sourcePost._id,
+      shouldRepost: !sourcePost.isReposted,
+    });
+  };
+
   const [showComments, setShowComments] = useState(false);
   const [commentsPage, setCommentsPage] = useState(1);
-  const isTargetPost = targetPostId === post._id;
+  const isTargetPost = targetPostId === sourcePost._id;
 
   useEffect(() => {
     if (isTargetPost && targetCommentId) {
@@ -148,8 +200,9 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
     isError: commentsError,
     isFetching: commentsFetching,
   } = useQuery({
-    queryKey: ["comments", post._id, commentsPage],
-    queryFn: () => getPostComments(post._id, commentsPage, COMMENT_PAGE_SIZE),
+    queryKey: ["comments", sourcePost._id, commentsPage],
+    queryFn: () =>
+      getPostComments(sourcePost._id, commentsPage, COMMENT_PAGE_SIZE),
     enabled: showComments,
   });
   const commentsPagination = commentsData?.pagination;
@@ -194,11 +247,13 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
 
   const [commentText, setCommentText] = useState("");
   const createCommentMutation = useMutation({
-    mutationFn: () => createComment(post._id, commentText.trim()),
+    mutationFn: () => createComment(sourcePost._id, commentText.trim()),
     onSuccess: async () => {
       setCommentText("");
       setCommentsPage(1);
-      await queryClient.invalidateQueries({ queryKey: ["comments", post._id] });
+      await queryClient.invalidateQueries({
+        queryKey: ["comments", sourcePost._id],
+      });
       await queryClient.invalidateQueries({ queryKey: ["feed"] });
       await queryClient.invalidateQueries({ queryKey: ["userPosts"] });
       await queryClient.invalidateQueries({ queryKey: ["userLikedPosts"] });
@@ -214,23 +269,46 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
     createCommentMutation.mutate();
   };
 
-  if (post.isDeleted) {
+  if (sourcePost.isDeleted) {
     return (
       <article className="border-b border-white/10 px-4 py-5">
+        {isRepost && (
+          <div className="mb-3 flex items-center gap-2 text-xs font-medium text-white/50">
+            <FiRepeat />
+            <Link
+              to={`/profile/${post.user?.username}`}
+              className="hover:text-white hover:underline"
+            >
+              {post.user?.username}
+            </Link>
+            <span>reposted</span>
+            <time
+              dateTime={post.createdAt}
+              title={new Date(post.createdAt).toLocaleString()}
+            >
+              · {getTimeAgo(post.createdAt)}
+            </time>
+          </div>
+        )}
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-bold text-white/40">
-            {post.user?.name?.charAt(0).toUpperCase()}
+            {sourcePost.user?.name?.charAt(0).toUpperCase()}
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-white/50">{post.user?.username}</span>
+              <Link
+                to={`/profile/${sourcePost.user?.username}`}
+                className="font-semibold text-white/50 hover:text-white hover:underline"
+              >
+                {sourcePost.user?.username}
+              </Link>
               <time
-                dateTime={post.createdAt}
-                title={new Date(post.createdAt).toLocaleString()}
+                dateTime={sourcePost.createdAt}
+                title={new Date(sourcePost.createdAt).toLocaleString()}
                 className="text-xs text-white/30"
               >
-                · {getTimeAgo(post.createdAt)}
+                · {getTimeAgo(sourcePost.createdAt)}
               </time>
             </div>
 
@@ -239,8 +317,17 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
             </div>
 
             <div className="mt-4 flex items-center gap-3 text-sm text-white/40">
-              <span>💬 {post.comments?.length || 0}</span>
-              <FavoriteToggle post={post} />
+              <span>💬 {sourcePost.comments?.length || 0}</span>
+              {isRepost && isOwner && (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={unrepostMutation.isPending}
+                  className="text-red-300 hover:text-red-200"
+                >
+                  Unrepost
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -250,37 +337,55 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
 
   return (
     <article ref={postRef} className="border-b border-white/10 px-4 py-5">
+      {isRepost && (
+        <div className="mb-3 flex items-center gap-2 text-xs font-medium text-white/50">
+          <FiRepeat />
+          <Link
+            to={`/profile/${post.user?.username}`}
+            className="hover:text-white hover:underline"
+          >
+            {post.user?.username}
+          </Link>
+          <span>reposted</span>
+          <time
+            dateTime={post.createdAt}
+            title={new Date(post.createdAt).toLocaleString()}
+          >
+            · {getTimeAgo(post.createdAt)}
+          </time>
+        </div>
+      )}
       <div className="rounded-3xl border border-white/10 bg-white/2 p-4 shadow-[0_14px_28px_rgba(0,0,0,0.16)] transition hover:border-white/15">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-white to-white/80 text-sm font-bold text-black shadow-[0_8px_18px_rgba(255,255,255,0.12)]">
-            {post.user?.name?.charAt(0).toUpperCase()}
+            {sourcePost.user?.name?.charAt(0).toUpperCase()}
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <Link
-                to={`/profile/${post.user?.username}`}
+                to={`/profile/${sourcePost.user?.username}`}
                 className="font-semibold text-white hover:underline"
               >
-                {post.user?.username}
+                {sourcePost.user?.username}
               </Link>
               <time
-                dateTime={post.createdAt}
-                title={new Date(post.createdAt).toLocaleString()}
+                dateTime={sourcePost.createdAt}
+                title={new Date(sourcePost.createdAt).toLocaleString()}
                 className="text-xs text-white/40"
               >
-                · {getTimeAgo(post.createdAt)}
+                · {getTimeAgo(sourcePost.createdAt)}
               </time>
             </div>
 
             <p className="mt-2 whitespace-pre-wrap text-[15px] leading-7 text-white/90">
-              {post.text}
+              {sourcePost.text}
             </p>
 
-            {post.image?.url && (
+            {sourcePost.image?.url && (
               <div className="mt-4 overflow-hidden rounded-[22px] border border-white/10 bg-black/30 shadow-[0_18px_30px_rgba(0,0,0,0.2)]">
                 <img
-                  src={post.image.url}
+                  src={sourcePost.image.url}
                   alt="Post"
                   className="max-h-150 w-full object-cover"
                 />
@@ -299,7 +404,7 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
                 }`}
               >
                 <FiHeart className={isLiked ? "fill-current text-white" : "text-white/70"} />
-                <span>{post.likes?.length || 0}</span>
+                <span>{sourcePost.likes?.length || 0}</span>
               </button>
 
               <button
@@ -308,7 +413,24 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
                 className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/2 px-3 py-1.5 text-white/60 transition hover:border-white/20 hover:text-white"
               >
                 <FiMessageCircle className="text-base" />
-                <span>{post.comments?.length || 0}</span>
+                <span>{sourcePost.comments?.length || 0}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRepost}
+                disabled={
+                  repostMutation.isPending ||
+                  sourcePost.isDeleted
+                }
+                className={`inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/2 px-3 py-1.5 transition ${
+                  sourcePost.isReposted
+                    ? "border-white/20 bg-white/10 text-white"
+                    : "text-white/60 hover:border-white/20 hover:text-white"
+                }`}
+              >
+                <FiRepeat />
+                <span>{sourcePost.repostCount || 0}</span>
               </button>
 
               <button
@@ -319,17 +441,28 @@ const PostCard = ({ post, targetPostId, targetCommentId }) => {
                 <span>Share</span>
               </button>
 
-              <FavoriteToggle post={post} />
+              <FavoriteToggle post={sourcePost} />
 
-              {isOwner && !post.isDeleted && (
+              {isOwner && !sourcePost.isDeleted && (
                 <button
                   type="button"
                   onClick={handleDelete}
-                  disabled={deleteMutation.isPending}
+                  disabled={
+                    deleteMutation.isPending ||
+                    unrepostMutation.isPending
+                  }
                   className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/5 px-3 py-1.5 text-red-300 transition hover:border-red-400/40 hover:text-red-200 disabled:opacity-50"
                 >
                   <FiTrash2 className="text-base" />
-                  <span>{deleteMutation.isPending ? "Deleting..." : "Delete"}</span>
+                  <span>
+                    {isRepost
+                      ? unrepostMutation.isPending
+                        ? "Removing..."
+                        : "Unrepost"
+                      : deleteMutation.isPending
+                        ? "Deleting..."
+                        : "Delete"}
+                  </span>
                 </button>
               )}
             </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FiEye, FiEyeOff } from "react-icons/fi";
 
 const EditProfileModal = ({
 	user,
@@ -20,6 +21,11 @@ const EditProfileModal = ({
 		newPassword: "",
 		confirmPassword: "",
 	});
+	const [visiblePasswords, setVisiblePasswords] = useState({
+		currentPassword: false,
+		newPassword: false,
+		confirmPassword: false,
+	});
 
 	const [profilePic, setProfilePic] = useState(null);
 	const [preview, setPreview] = useState("");
@@ -37,6 +43,11 @@ const EditProfileModal = ({
 				currentPassword: "",
 				newPassword: "",
 				confirmPassword: "",
+			});
+			setVisiblePasswords({
+				currentPassword: false,
+				newPassword: false,
+				confirmPassword: false,
 			});
 
 			setPreview(user.profilePic?.url || "");
@@ -256,14 +267,29 @@ const EditProfileModal = ({
 									Current Password
 								</label>
 
-								<input
-									type="password"
-									name="currentPassword"
-									value={passwordData.currentPassword}
-									onChange={handlePasswordChange}
-									className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-white outline-none transition focus:border-white/30"
-									placeholder="Enter current password"
-								/>
+								<div className="relative">
+									<input
+										type={visiblePasswords.currentPassword ? "text" : "password"}
+										name="currentPassword"
+										value={passwordData.currentPassword}
+										onChange={handlePasswordChange}
+										className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 pr-11 text-white outline-none transition focus:border-white/30"
+										placeholder="Enter current password"
+									/>
+									<button
+										type="button"
+										onClick={() =>
+											setVisiblePasswords((previous) => ({
+												...previous,
+												currentPassword: !previous.currentPassword,
+											}))
+										}
+										aria-label={visiblePasswords.currentPassword ? "Hide current password" : "Show current password"}
+										className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-white/50 transition hover:text-white"
+									>
+										{visiblePasswords.currentPassword ? <FiEyeOff /> : <FiEye />}
+									</button>
+								</div>
 							</div>
 
 							{/* New Password */}
@@ -272,14 +298,29 @@ const EditProfileModal = ({
 									New Password
 								</label>
 
-								<input
-									type="password"
-									name="newPassword"
-									value={passwordData.newPassword}
-									onChange={handlePasswordChange}
-									className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-white outline-none transition focus:border-white/30"
-									placeholder="Enter new password"
-								/>
+								<div className="relative">
+									<input
+										type={visiblePasswords.newPassword ? "text" : "password"}
+										name="newPassword"
+										value={passwordData.newPassword}
+										onChange={handlePasswordChange}
+										className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 pr-11 text-white outline-none transition focus:border-white/30"
+										placeholder="Enter new password"
+									/>
+									<button
+										type="button"
+										onClick={() =>
+											setVisiblePasswords((previous) => ({
+												...previous,
+												newPassword: !previous.newPassword,
+											}))
+										}
+										aria-label={visiblePasswords.newPassword ? "Hide new password" : "Show new password"}
+										className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-white/50 transition hover:text-white"
+									>
+										{visiblePasswords.newPassword ? <FiEyeOff /> : <FiEye />}
+									</button>
+								</div>
 							</div>
 
 							{/* Confirm Password */}
@@ -288,14 +329,29 @@ const EditProfileModal = ({
 									Confirm Password
 								</label>
 
-								<input
-									type="password"
-									name="confirmPassword"
-									value={passwordData.confirmPassword}
-									onChange={handlePasswordChange}
-									className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-white outline-none transition focus:border-white/30"
-									placeholder="Confirm new password"
-								/>
+								<div className="relative">
+									<input
+										type={visiblePasswords.confirmPassword ? "text" : "password"}
+										name="confirmPassword"
+										value={passwordData.confirmPassword}
+										onChange={handlePasswordChange}
+										className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 pr-11 text-white outline-none transition focus:border-white/30"
+										placeholder="Confirm new password"
+									/>
+									<button
+										type="button"
+										onClick={() =>
+											setVisiblePasswords((previous) => ({
+												...previous,
+												confirmPassword: !previous.confirmPassword,
+											}))
+										}
+										aria-label={visiblePasswords.confirmPassword ? "Hide confirm password" : "Show confirm password"}
+										className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-white/50 transition hover:text-white"
+									>
+										{visiblePasswords.confirmPassword ? <FiEyeOff /> : <FiEye />}
+									</button>
+								</div>
 							</div>
 						</>
 					)}

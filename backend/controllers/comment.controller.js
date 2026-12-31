@@ -26,8 +26,11 @@ export const createComment = async (req, res) => {
 			});
 		}
 
-		// Check whether post exists
-		const post = await Post.findById(postId).session(session);
+		// Repost wrappers resolve to their original post for interactions.
+		const requestedPost = await Post.findById(postId).session(session);
+		const post = requestedPost?.repostOf
+			? await Post.findById(requestedPost.repostOf).session(session)
+			: requestedPost;
 
 		if (!post) {
 			return res.status(404).json({
@@ -35,6 +38,7 @@ export const createComment = async (req, res) => {
 				message: "Post not found",
 			});
 		}
+		const sourcePostId = post._id;
 
 		// If parentComment is provided, validate it
 		let parent =null;
@@ -56,7 +60,7 @@ export const createComment = async (req, res) => {
 			}
 
 			// Parent comment must belong to the same post
-			if (parent.post.toString() !== postId) {
+			if (parent.post.toString() !== sourcePostId.toString()) {
 				return res.status(400).json({
 					success: false,
 					message: "Parent comment does not belong to this post",
@@ -76,7 +80,7 @@ export const createComment = async (req, res) => {
 				[
 					{
 						user: req.user._id,
-						post: postId,
+						post: sourcePostId,
 						parentComment: parentComment || null,
 						text: text.trim(),
 					},
@@ -87,7 +91,7 @@ export const createComment = async (req, res) => {
 			comment = comment[0];
 
 			await Post.findByIdAndUpdate(
-				postId,
+				sourcePostId,
 				{ $push: { comments: comment._id } },
 				{ session, returnDocument: "after" }
 			);
@@ -103,7 +107,7 @@ export const createComment = async (req, res) => {
 					recipient: parent.user,
 					sender: req.user._id,
 					type: "REPLY",
-					post: postId,
+					post: sourcePostId,
 					comment: comment._id,
 				});
 			} else {
@@ -111,7 +115,7 @@ export const createComment = async (req, res) => {
 					recipient: post.user,
 					sender: req.user._id,
 					type: "COMMENT",
-					post: postId,
+					post: sourcePostId,
 					comment: comment._id,
 				});
 			}

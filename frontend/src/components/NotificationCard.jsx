@@ -9,6 +9,7 @@ import {
 	FiMessageSquare,
 	FiUserPlus,
 	FiCornerDownRight,
+	FiRepeat,
 } from "react-icons/fi";
 import { markNotificationAsRead } from "../services/notification.service";
 import { getTimeAgo } from "../utils/time";
@@ -32,6 +33,9 @@ const NotificationCard = ({ notification }) => {
 			case "COMMENT":
 				return "commented on your post";
 
+			case "REPOST":
+				return "reposted your post";
+
 			case "REPLY":
 				return "replied to your comment";
 
@@ -48,6 +52,8 @@ const NotificationCard = ({ notification }) => {
 				return <FiHeart className="text-base" />;
 			case "COMMENT":
 				return <FiMessageSquare className="text-base" />;
+			case "REPOST":
+				return <FiRepeat className="text-base" />;
 			case "REPLY":
 				return <FiCornerDownRight className="text-base" />;
 			default:

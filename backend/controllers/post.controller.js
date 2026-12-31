@@ -9,16 +9,78 @@ import { createNotification } from "../utils/createNotification.js";
 const addFavoriteStatus = async (posts, userId) => {
 	const favoritePostIds = await Favorite.find({
 		user: userId,
-		post: { $in: posts.map((post) => post._id) },
+		post: {
+			$in: posts.map((post) =>
+				post.repostOf?._id || post._id
+			),
+		},
 	}).distinct("post");
 	const favoriteIdSet = new Set(
 		favoritePostIds.map((postId) => postId.toString())
 	);
 
-	return posts.map((post) => ({
-		...post.toObject(),
-		isFavorited: favoriteIdSet.has(post._id.toString()),
-	}));
+	return posts.map((post) => {
+		const postObject = post.toObject();
+		const sourcePostId = post.repostOf?._id || post._id;
+
+		if (post.repostOf) {
+			postObject.repostOf = {
+				...post.repostOf.toObject(),
+				isFavorited: favoriteIdSet.has(
+					sourcePostId.toString()
+				),
+			};
+		} else {
+			postObject.isFavorited = favoriteIdSet.has(
+				sourcePostId.toString()
+			);
+		}
+
+		return postObject;
+	});
+};
+
+const addRepostStatus = async (posts, userId) => {
+	const originalPostIds = posts.map(
+		(post) => post.repostOf?._id || post._id
+	);
+	const repostedPostIds = await Post.find({
+		user: userId,
+		repostOf: { $in: originalPostIds },
+	}).distinct("repostOf");
+	const repostedPostIdSet = new Set(
+		repostedPostIds.map((postId) => postId.toString())
+	);
+
+	return posts.map((post) => {
+		const sourcePostId = post.repostOf?._id || post._id;
+		const isReposted = repostedPostIdSet.has(
+			sourcePostId.toString()
+	 );
+
+		if (post.repostOf) {
+			return {
+				...post,
+				repostOf: {
+					...post.repostOf,
+					isReposted,
+				},
+			};
+		}
+
+		return {
+			...post,
+			isReposted,
+		};
+	});
+};
+
+const withPostInteractionStatus = async (posts, userId) => {
+	const postsWithFavoriteStatus = await addFavoriteStatus(
+		posts,
+		userId
+	);
+	return addRepostStatus(postsWithFavoriteStatus, userId);
 };
 
 const canViewProfilePosts = (viewerId, profileUser) =>
@@ -129,10 +191,17 @@ export const getFeed = async (req, res) => {
 				"user",
 				"name username profilePic.url"
 			)
+			.populate({
+				path: "repostOf",
+				populate: {
+					path: "user",
+					select: "name username profilePic.url",
+				},
+			})
 			.sort({ createdAt: -1 })
 			.skip(skip)
 			.limit(limit);
-		const postsWithFavoriteStatus = await addFavoriteStatus(
+		const postsWithInteractionStatus = await withPostInteractionStatus(
 			posts,
 			req.user._id
 		);
@@ -145,7 +214,7 @@ export const getFeed = async (req, res) => {
 
 		return res.status(200).json({
 			success: true,
-			posts: postsWithFavoriteStatus,
+			posts: postsWithInteractionStatus,
 			pagination: {
 				page,
 				limit,
@@ -200,10 +269,17 @@ export const getUserPosts = async (req, res) => {
 				"user",
 				"name username profilePic.url"
 			)
+			.populate({
+				path: "repostOf",
+				populate: {
+					path: "user",
+					select: "name username profilePic.url",
+				},
+			})
 			.sort({ createdAt: -1 })
 			.skip(skip)
 			.limit(limit);
-		const postsWithFavoriteStatus = await addFavoriteStatus(
+		const postsWithInteractionStatus = await withPostInteractionStatus(
 			posts,
 			req.user._id
 		);
@@ -216,7 +292,7 @@ export const getUserPosts = async (req, res) => {
 
 		return res.status(200).json({
 			success: true,
-			posts: postsWithFavoriteStatus,
+			posts: postsWithInteractionStatus,
 			pagination: {
 				page,
 				limit,
@@ -282,10 +358,14 @@ export const getUserLikedPosts = async (req, res) => {
 			posts,
 			req.user._id
 		);
+		const postsWithInteractionStatus = await addRepostStatus(
+			postsWithFavoriteStatus,
+			req.user._id
+		);
 
 		return res.status(200).json({
 			success: true,
-			posts: postsWithFavoriteStatus,
+			posts: postsWithInteractionStatus,
 			pagination: {
 				page,
 				limit,
@@ -333,10 +413,14 @@ export const getFavoritePosts = async (req, res) => {
 				...favorite.post.toObject(),
 				isFavorited: true,
 			}));
+		const postsWithInteractionStatus = await addRepostStatus(
+			posts,
+			req.user._id
+		);
 
 		return res.status(200).json({
 			success: true,
-			posts,
+			posts: postsWithInteractionStatus,
 			pagination: {
 				page,
 				limit,
@@ -364,8 +448,11 @@ export const favoritePost = async (req, res) => {
 			});
 		}
 
-		const postExists = await Post.exists({ _id: id });
-		if (!postExists) {
+		const requestedPost = await Post.findById(id).select(
+			"_id repostOf"
+		);
+		const sourcePostId = requestedPost?.repostOf || requestedPost?._id;
+		if (!requestedPost) {
 			return res.status(404).json({
 				success: false,
 				message: "Post not found",
@@ -373,8 +460,13 @@ export const favoritePost = async (req, res) => {
 		}
 
 		await Favorite.updateOne(
-			{ user: req.user._id, post: id },
-			{ $setOnInsert: { user: req.user._id, post: id } },
+			{ user: req.user._id, post: sourcePostId },
+			{
+				$setOnInsert: {
+					user: req.user._id,
+					post: sourcePostId,
+				},
+			},
 			{ upsert: true }
 		);
 
@@ -409,9 +501,21 @@ export const unfavoritePost = async (req, res) => {
 			});
 		}
 
+		const requestedPost = await Post.findById(id).select(
+			"_id repostOf"
+		);
+		const sourcePostId = requestedPost?.repostOf || requestedPost?._id;
+
+		if (!requestedPost) {
+			return res.status(404).json({
+				success: false,
+				message: "Post not found",
+			});
+		}
+
 		await Favorite.deleteOne({
 			user: req.user._id,
-			post: id,
+			post: sourcePostId,
 		});
 
 		return res.status(200).json({
@@ -519,11 +623,235 @@ export const deletePost = async (req, res) => {
 		session.endSession();
 	}
 };
+
+export const repostPost = async (req, res) => {
+	const session = await mongoose.startSession();
+
+	try {
+		const { id } = req.params;
+		const currentUserId = req.user._id;
+
+		if (!mongoose.Types.ObjectId.isValid(id)) {
+			return res.status(400).json({
+				success: false,
+				message: "Invalid post ID",
+			});
+		}
+
+		session.startTransaction();
+
+		const originalPost = await Post.findById(id).session(session);
+
+		if (!originalPost) {
+			await session.abortTransaction();
+			return res.status(404).json({
+				success: false,
+				message: "Post not found",
+			});
+		}
+
+		if (originalPost.isDeleted) {
+			await session.abortTransaction();
+			return res.status(400).json({
+				success: false,
+				message: "Cannot repost a deleted post",
+			});
+		}
+
+		if (originalPost.repostOf) {
+			await session.abortTransaction();
+			return res.status(400).json({
+				success: false,
+				message: "Cannot repost a repost",
+			});
+		}
+
+		const originalAuthor = await User.findById(
+			originalPost.user
+	 )
+			.select("_id isPrivate blockedUsers")
+			.session(session);
+
+		if (!originalAuthor) {
+			await session.abortTransaction();
+			return res.status(404).json({
+				success: false,
+				message: "Original post author not found",
+			});
+		}
+
+		const viewerIsAuthor =
+			originalAuthor._id.toString() ===
+			currentUserId.toString();
+		const viewerIsBlocked =
+			originalAuthor.blockedUsers.some(
+				(blockedUserId) =>
+					blockedUserId.toString() ===
+					currentUserId.toString()
+			);
+		const viewerBlockedAuthor = req.user.blockedUsers.some(
+			(blockedUserId) =>
+				blockedUserId.toString() ===
+				originalAuthor._id.toString()
+		);
+
+		if (
+			(!viewerIsAuthor && originalAuthor.isPrivate) ||
+			viewerIsBlocked ||
+			viewerBlockedAuthor
+		) {
+			await session.abortTransaction();
+			return res.status(403).json({
+				success: false,
+				message: "You cannot repost this post",
+			});
+		}
+
+		const existingRepost = await Post.exists({
+			user: currentUserId,
+			repostOf: originalPost._id,
+		}).session(session);
+
+		if (existingRepost) {
+			await session.abortTransaction();
+			return res.status(409).json({
+				success: false,
+				message: "You have already reposted this post",
+			});
+		}
+
+		const [repostWrapper] = await Post.create(
+			[
+				{
+					user: currentUserId,
+					repostOf: originalPost._id,
+					text: "",
+					image: {
+						url: "",
+						publicId: "",
+					},
+				},
+			],
+			{ session }
+		);
+
+		await Post.findByIdAndUpdate(
+			originalPost._id,
+			{ $inc: { repostCount: 1 } },
+			{ session }
+		);
+
+		await session.commitTransaction();
+
+		try {
+			await createNotification({
+				recipient: originalPost.user,
+				sender: currentUserId,
+				type: "REPOST",
+				post: originalPost._id,
+			});
+		} catch (notificationError) {
+			console.error(
+				"Repost Notification Error:",
+				notificationError.message
+			);
+		}
+
+		return res.status(201).json({
+			success: true,
+			message: "Post reposted successfully",
+			repost: repostWrapper,
+		});
+	} catch (error) {
+		await session.abortTransaction();
+		if (error.code === 11000) {
+			return res.status(409).json({
+				success: false,
+				message: "You have already reposted this post",
+			});
+		}
+
+		console.error("Repost Post Error:", error.message);
+		return res.status(500).json({
+			success: false,
+			message: "Internal Server Error",
+		});
+	} finally {
+		session.endSession();
+	}
+};
+
+export const unrepostPost = async (req, res) => {
+	const session = await mongoose.startSession();
+
+	try {
+		const { id } = req.params;
+		const currentUserId = req.user._id;
+
+		if (!mongoose.Types.ObjectId.isValid(id)) {
+			return res.status(400).json({
+				success: false,
+				message: "Invalid post ID",
+			});
+		}
+
+		session.startTransaction();
+
+		const repostWrapper = await Post.findOne({
+			user: currentUserId,
+			repostOf: id,
+		}).session(session);
+
+		if (!repostWrapper) {
+			await session.abortTransaction();
+			return res.status(404).json({
+				success: false,
+				message: "Repost not found",
+			});
+		}
+
+		await Post.deleteOne({
+			_id: repostWrapper._id,
+		}).session(session);
+
+		const originalPost = await Post.findById(id).session(session);
+		if (originalPost) {
+			await Post.updateOne(
+				{
+					_id: id,
+					repostCount: { $gt: 0 },
+				},
+				{ $inc: { repostCount: -1 } },
+				{ session }
+			);
+		}
+
+		await session.commitTransaction();
+
+		return res.status(200).json({
+			success: true,
+			message: "Repost removed successfully",
+		});
+	} catch (error) {
+		await session.abortTransaction();
+		console.error("Unrepost Post Error:", error.message);
+		return res.status(500).json({
+			success: false,
+			message: "Internal Server Error",
+		});
+	} finally {
+		session.endSession();
+	}
+};
+
 export const toggleLike = async (req, res) => {
 	try {
 		const { id } = req.params;
 
-		const post = await Post.findById(id);
+		const requestedPost = await Post.findById(id);
+		const post = requestedPost?.repostOf
+			? await Post.findById(requestedPost.repostOf)
+			: requestedPost;
 
 		if (!post) {
 			return res.status(404).json({

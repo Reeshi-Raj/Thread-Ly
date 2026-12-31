@@ -13,6 +13,18 @@ const postSchema = new mongoose.Schema(
 			required: true,
 		},
 
+		repostOf: {
+			type: mongoose.Schema.Types.ObjectId,
+			ref: "Post",
+			default: null,
+		},
+
+		repostCount: {
+			type: Number,
+			default: 0,
+			min: 0,
+		},
+
 		text: {
 			type: String,
 			trim: true,
@@ -47,6 +59,16 @@ const postSchema = new mongoose.Schema(
 	},
 	{
 		timestamps: true,
+	}
+);
+
+postSchema.index(
+	{ user: 1, repostOf: 1 },
+	{
+		unique: true,
+		partialFilterExpression: {
+			repostOf: { $type: "objectId" },
+		},
 	}
 );
 

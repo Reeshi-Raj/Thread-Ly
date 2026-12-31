@@ -60,6 +60,14 @@ export const toggleLike = async (postId) => {
 
 	return response.data;
 };
+export const repostPost = async (postId) => {
+	const response = await api.post(`/posts/${postId}/repost`);
+	return response.data;
+};
+export const unrepostPost = async (postId) => {
+	const response = await api.delete(`/posts/${postId}/repost`);
+	return response.data;
+};
 export const favoritePost = async (postId) => {
 	const response = await api.put(`/posts/${postId}/favorite`);
 

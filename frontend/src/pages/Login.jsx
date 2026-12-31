@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import { FiEye, FiEyeOff } from "react-icons/fi";
 
 import { loginUser } from "../services/auth.service";
 
@@ -13,6 +14,7 @@ const Login = () => {
 		email: "",
 		password: "",
 	});
+	const [showPassword, setShowPassword] = useState(false);
 
 	const loginMutation = useMutation({
 		mutationFn: loginUser,
@@ -99,16 +101,27 @@ const Login = () => {
 							Password
 						</label>
 
-						<input
-							id="password"
-							name="password"
-							type="password"
-							value={formData.password}
-							onChange={handleChange}
-							placeholder="Enter password"
-							className="w-full rounded-xl border border-white/10 bg-[#181818] px-4 py-3 text-white placeholder:text-white/30 outline-none transition focus:border-white/30 focus:ring-1 focus:ring-white/20"
-							required
-						/>
+						<div className="relative">
+							<input
+								id="password"
+								name="password"
+								type={showPassword ? "text" : "password"}
+								value={formData.password}
+								onChange={handleChange}
+								placeholder="Enter password"
+								className="w-full rounded-xl border border-white/10 bg-[#181818] px-4 py-3 pr-12 text-white placeholder:text-white/30 outline-none transition focus:border-white/30 focus:ring-1 focus:ring-white/20"
+								required
+							/>
+							<button
+								type="button"
+								onClick={() => setShowPassword((visible) => !visible)}
+								aria-label={showPassword ? "Hide password" : "Show password"}
+								aria-pressed={showPassword}
+								className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-white/50 transition hover:text-white"
+							>
+								{showPassword ? <FiEyeOff /> : <FiEye />}
+							</button>
+						</div>
 					</div>
 
 					{/* Submit */}
